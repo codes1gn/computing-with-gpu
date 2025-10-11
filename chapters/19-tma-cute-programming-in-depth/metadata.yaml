@@ -1,0 +1,31 @@
+chapter:
+  number: 19
+  title: "TMA CuTe 编程详解"
+  title_en: "TMA CuTe Programming In-Depth"
+  part: "Part 4: TMA Complete Guide"
+  
+status:
+  outline: "not_started"
+  content: "not_started"
+  code: "not_started"
+  review: "not_started"
+
+dependencies:
+  required: []
+  recommended: []
+
+metrics:
+  word_count: 0
+  code_examples: 0
+  images: 0
+  estimated_reading_time: "0 minutes"
+
+author:
+  agent_id: "unassigned"
+  last_updated: ""
+  
+quality_checks:
+  terminology_check: false
+  code_compilation: false
+  cross_reference_check: false
+  grammar_check: false

@@ -1,0 +1,31 @@
+chapter:
+  number: 6
+  title: "Thread Block Cluster 与 Distributed Shared Memory"
+  title_en: "Thread Block Cluster and Distributed Shared Memory"
+  part: "Part 2: Hopper/Blackwell Features"
+  
+status:
+  outline: "not_started"
+  content: "not_started"
+  code: "not_started"
+  review: "not_started"
+
+dependencies:
+  required: []
+  recommended: []
+
+metrics:
+  word_count: 0
+  code_examples: 0
+  images: 0
+  estimated_reading_time: "0 minutes"
+
+author:
+  agent_id: "unassigned"
+  last_updated: ""
+  
+quality_checks:
+  terminology_check: false
+  code_compilation: false
+  cross_reference_check: false
+  grammar_check: false
