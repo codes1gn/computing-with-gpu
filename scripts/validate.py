@@ -83,11 +83,20 @@ class Validator:
             with open(content_path, 'r', encoding='utf-8') as f:
                 content = f.read()
                 self._validate_content(content, chapter_dir, chapter_errors, chapter_warnings)
+                # ⭐ NEW: Validate example and figure density
+                self._validate_content_density(content, chapter_errors, chapter_warnings)
         
         # Check code directory
         code_dir = chapter_dir / 'code'
         if code_dir.exists():
             self._validate_code_dir(code_dir, chapter_errors, chapter_warnings)
+
+        # ⭐ NEW: Check images directory for figure requirements
+        images_dir = chapter_dir / 'images'
+        if images_dir.exists():
+            self._validate_images_dir(images_dir, chapter_errors, chapter_warnings)
+        else:
+            chapter_errors.append("Missing images directory - figures are mandatory")
         
         # Print results
         if chapter_errors:
@@ -151,16 +160,107 @@ class Validator:
                     errors.append(f"Referenced image not found: {image_ref}")
     
     def _validate_code_dir(self, code_dir: Path, errors: List[str], warnings: List[str]):
-        """Validate code directory."""
+        """Validate code directory with example-first requirements."""
         code_files = list(code_dir.glob('*.cu')) + list(code_dir.glob('*.cpp'))
-        
+
         if code_files:
             print(f"  Found {len(code_files)} code files")
-            
+
+            # ⭐ NEW: Check minimum code example requirements
+            if len(code_files) < 3:
+                errors.append(f"Insufficient code examples: found {len(code_files)}, minimum required: 3")
+
+            # Check for different types of examples
+            example_types = {
+                'hello': False,  # Entry-level examples
+                'basic': False,  # Teaching examples
+                'advanced': False,  # Advanced teaching examples
+                'real_world': False,  # Real-world examples
+                'optimized': False   # Performance examples
+            }
+
+            for code_file in code_files:
+                filename = code_file.name.lower()
+                for example_type in example_types:
+                    if example_type in filename:
+                        example_types[example_type] = True
+                        break
+
+            # Check for required example types
+            missing_types = [t for t, found in example_types.items() if not found and t in ['hello', 'basic']]
+            if missing_types:
+                warnings.append(f"Missing recommended example types: {', '.join(missing_types)}")
+
             # Check for Makefile or CMakeLists.txt
             has_build_file = (code_dir / 'Makefile').exists() or (code_dir / 'CMakeLists.txt').exists()
             if not has_build_file:
                 warnings.append("No Makefile or CMakeLists.txt found in code directory")
+
+    def _validate_images_dir(self, images_dir: Path, errors: List[str], warnings: List[str]):
+        """Validate images directory with figure requirements."""
+        image_files = list(images_dir.glob('*.png')) + list(images_dir.glob('*.jpg')) + \
+                     list(images_dir.glob('*.jpeg')) + list(images_dir.glob('*.svg'))
+
+        if image_files:
+            print(f"  Found {len(image_files)} image files")
+
+            # ⭐ NEW: Check minimum figure requirements
+            if len(image_files) < 5:
+                errors.append(f"Insufficient figures: found {len(image_files)}, minimum required: 5")
+
+            # Check for different types of figures
+            figure_types = {
+                'architecture': False,  # Architecture diagrams
+                'flow': False,         # Flow charts
+                'memory': False,       # Memory layout diagrams
+                'performance': False,  # Performance charts
+                'concept': False       # Concept illustrations
+            }
+
+            for image_file in image_files:
+                filename = image_file.name.lower()
+                for figure_type in figure_types:
+                    if figure_type in filename:
+                        figure_types[figure_type] = True
+                        break
+
+            # Check for required figure types
+            missing_types = [t for t, found in figure_types.items() if not found and t in ['architecture', 'flow', 'memory']]
+            if missing_types:
+                warnings.append(f"Missing recommended figure types: {', '.join(missing_types)}")
+        else:
+            errors.append("No image files found - figures are mandatory for every chapter")
+
+    def _validate_content_density(self, content: str, errors: List[str], warnings: List[str]):
+        """Validate example and figure density in content."""
+        # Count words (rough estimate)
+        word_count = len(content.split())
+
+        # Count code blocks
+        code_block_count = content.count('```')
+
+        # Count figure references
+        figure_count = content.count('![') + content.count('<img')
+
+        # ⭐ NEW: Check example density (every 500-800 words should have a code example)
+        expected_min_examples = max(1, word_count // 800)
+        expected_max_examples = word_count // 500
+
+        if code_block_count < expected_min_examples:
+            errors.append(f"Insufficient code examples: found {code_block_count}, expected at least {expected_min_examples} for {word_count} words")
+
+        # ⭐ NEW: Check figure density (every 1000-1500 words should have a figure)
+        expected_min_figures = max(1, word_count // 1500)
+        expected_max_figures = word_count // 1000
+
+        if figure_count < expected_min_figures:
+            errors.append(f"Insufficient figures: found {figure_count}, expected at least {expected_min_figures} for {word_count} words")
+
+        # Check for long text blocks without examples or figures
+        paragraphs = content.split('\n\n')
+        for i, paragraph in enumerate(paragraphs):
+            if len(paragraph.split()) > 1000 and '```' not in paragraph and '![' not in paragraph:
+                warnings.append(f"Long text block without examples or figures found (paragraph {i+1})")
     
     def validate_all_chapters(self) -> bool:
         """Validate all chapters."""
