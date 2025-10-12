@@ -1,0 +1,97 @@
+name: Build PDF
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Pandoc and LaTeX
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y pandoc texlive-xetex texlive-fonts-recommended texlive-fonts-extra texlive-lang-chinese
+
+      - name: Create PDF metadata
+        run: |
+          cat > metadata.yml << 'EOF'
+          ---
+          title: "GPU 高性能编程深度指南"
+          subtitle: "CUDA + CuTe 双轨并行：Hopper/Blackwell 架构完全掌握"
+          author: "Heng Shi"
+          date: "2025-10-12"
+          lang: zh-CN
+          documentclass: book
+          papersize: a4
+          fontsize: 11pt
+          geometry:
+            - margin=2.5cm
+          toc: true
+          toc-depth: 3
+          numbersections: true
+          colorlinks: true
+          linkcolor: blue
+          urlcolor: blue
+          citecolor: blue
+          ---
+          EOF
+
+      - name: Collect Markdown files
+        run: |
+          # Create a temporary directory for ordered content
+          mkdir -p /tmp/book-content
+          
+          # Copy files in order
+          cp src/00-meta/foreword.md /tmp/book-content/00-foreword.md
+          cp src/00-meta/preface.md /tmp/book-content/01-preface.md
+          
+          # Copy all chapter READMEs in order
+          for i in {01..24}; do
+            chapter_dir=$(ls -d src/${i}-* 2>/dev/null | head -1)
+            if [ -d "$chapter_dir" ]; then
+              cp "$chapter_dir/README.md" "/tmp/book-content/${i}-chapter.md"
+            fi
+          done
+          
+          # Copy appendix
+          cp src/90-appendix/A-glossary.md /tmp/book-content/90-glossary.md
+          cp src/90-appendix/B-references.md /tmp/book-content/91-references.md
+
+      - name: Build PDF
+        run: |
+          cd /tmp/book-content
+          pandoc *.md -o book.pdf \
+            --metadata-file=/home/runner/work/computing-with-gpu/computing-with-gpu/metadata.yml \
+            --pdf-engine=xelatex \
+            --toc \
+            --highlight-style tango \
+            --number-sections \
+            -V CJKmainfont="Noto Sans CJK SC" \
+            -V geometry:margin=2.5cm
+          
+          # Move PDF to workspace
+          mv book.pdf /home/runner/work/computing-with-gpu/computing-with-gpu/
+
+      - name: Upload PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: book-pdf
+          path: book.pdf
+
+      - name: Create Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: book.pdf
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+

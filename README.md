@@ -1,6 +1,22 @@
 # GPU 高性能编程深度指南
 ## CUDA + CuTe 双轨并行：Hopper/Blackwell 架构完全掌握
 
+![License](https://img.shields.io/badge/license-MIT-green)
+![Build PDF](https://github.com/codes1gn/computing-with-gpu/actions/workflows/build-pdf.yml/badge.svg)
+![Build EPUB](https://github.com/codes1gn/computing-with-gpu/actions/workflows/build-epub.yml/badge.svg)
+![Deploy Pages](https://github.com/codes1gn/computing-with-gpu/actions/workflows/deploy-pages.yml/badge.svg)
+
+> 面向 GPU 开发者的深度技术参考书 — 从物理架构到高级编程
+
+---
+
+## 📚 在线阅读与下载
+
+- **在线阅读（GitHub Pages）**：[https://codes1gn.github.io/computing-with-gpu](https://codes1gn.github.io/computing-with-gpu)
+- **最新 PDF**：[Releases 页面](https://github.com/codes1gn/computing-with-gpu/releases) 自动附件
+- **最新 EPUB**：[Releases 页面](https://github.com/codes1gn/computing-with-gpu/releases) 自动附件
+- **提交勘误**：[Issue 模板](https://github.com/codes1gn/computing-with-gpu/issues/new)
+
 ---
 
 ## 📖 项目概述

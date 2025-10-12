@@ -38,6 +38,7 @@ wheels/
 
 # Build outputs
 build/
+book/
 *.pdf
 *.epub
 *.html
@@ -61,6 +62,7 @@ Thumbs.db
 .DS_Store
 
 # Project specific
-chapters/*/content.md.backup
-chapters/*/outline.md.backup
+src/*/content.md.backup
+src/*/outline.md.backup
+metadata.yml
 
