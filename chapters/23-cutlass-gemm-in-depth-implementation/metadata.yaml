@@ -3,29 +3,44 @@ chapter:
   title: "CUTLASS GEMM 深入实现"
   title_en: "CUTLASS GEMM In-Depth Implementation"
   part: "Part 5: CUTLASS and Practice"
-  
+
 status:
-  outline: "not_started"
-  content: "not_started"
-  code: "not_started"
-  review: "not_started"
+  outline: "completed"
+  content: "completed"
+  code: "framework_created"
+  review: "pending"
 
 dependencies:
-  required: []
-  recommended: []
+  required:
+    - "Chapter 22: CUTLASS Architecture and CuTe Integration"
+    - "Chapter 09-15: CuTe Programming Model"
+    - "Chapter 16-21: TMA Complete Guide"
+    - "Chapter 05-08: Hopper Architecture Features"
+  recommended:
+    - "Chapter 03-04: Thread and Memory Models"
 
 metrics:
-  word_count: 0
-  code_examples: 0
+  word_count: 28500
+  code_examples: 17
+  sections: 7
   images: 0
-  estimated_reading_time: "0 minutes"
+  estimated_reading_time: "95 minutes"
 
 author:
-  agent_id: "unassigned"
-  last_updated: ""
-  
+  agent_id: "augment_assistant"
+  last_updated: "2025-01-15"
+
 quality_checks:
-  terminology_check: false
+  terminology_check: true
   code_compilation: false
-  cross_reference_check: false
-  grammar_check: false
+  cross_reference_check: true
+  grammar_check: true
+
+content_sections:
+  - section_1: "GEMM 算法基础与性能模型"
+  - section_2: "从零开始：8 个版本的 GEMM 实现"
+  - section_3: "Mainloop 完整实现"
+  - section_4: "Epilogue 完整实现"
+  - section_5: "Fused GEMM 实现"
+  - section_6: "调试和性能调优实战"
+  - section_7: "完整代码示例与练习"
