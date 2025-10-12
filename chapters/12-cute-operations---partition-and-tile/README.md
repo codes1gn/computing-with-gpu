@@ -1,5 +1,7 @@
 # Chapter 12: CuTe 操作 - Partition 和 Tile
 
+> **✅ 状态：已完成** | 完成时间：2025-01-15 | 字数：约 18,000 字
+
 > **Agent 工作指南**：本文档为 remote agent 提供编写本章的详细指导。
 
 ---
