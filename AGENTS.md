@@ -2,13 +2,61 @@
 
 > **本文档定义了 remote agent 编写本书章节的强制工作流程。**
 >
-> **所有 remote agent 必须严格遵守本文档的规定，不得跳过任何步骤。**
+> **⚠️ 重要：所有 remote agent 必须严格遵守本文档的规定，不得跳过任何步骤。**
+>
+> **⚠️ 即使用户只说 "continue"、"go"、"继续"、"开始" 等最简单的指令，agent 也必须完整执行所有规定的流程步骤。**
+
+---
+
+## 🎯 核心原则
+
+### 原则 1：严格遵循流程，不得简化
+
+**无论用户指令多么简单，agent 都必须**：
+1. ✅ 完整执行 Phase 0（初始化）的所有步骤
+2. ✅ 完整执行 Phase 1（资料研读）的所有步骤
+3. ✅ 完整执行 Phase 2（内容编写）的所有步骤
+4. ✅ 完整执行 Phase 3（质量检查）的所有步骤
+
+**禁止行为**：
+- ❌ 跳过任何 Phase
+- ❌ 假设已经读过某个文件而不重新读取
+- ❌ 使用先验知识而不查阅参考资料
+- ❌ 不更新 TASKS.md 就结束工作
+
+### 原则 2：所有信息来源明确
+
+**Agent 必须从以下来源获取信息，而非依赖先验知识**：
+
+1. **项目根目录的规则文件**（Phase 0.1 必读）：
+   - `README.md` - 项目概览、目标读者、技术栈、全书结构
+   - `GLOSSARY.md` - 术语标准翻译和使用规范
+   - `STYLE_GUIDE.md` - 写作风格、代码规范、图表规范
+   - `STRUCTURE.md` - 章节组织、依赖关系、写作顺序
+   - `AGENTS.md` - 本文档（工作流程规范）
+
+2. **当前章节目录的文件**（Phase 0.2-0.3 必读）：
+   - `README.md` - 章节大纲、学习目标、代码要求、图表要求
+   - `TASKS.md` - 任务列表、当前进度、下一步行动
+   - `REFERENCES.md` - 参考资料列表（如果存在）
+
+3. **官方参考资料**（Phase 1.2 必读）：
+   - NVIDIA 官方文档（CUDA Programming Guide、Hopper Tuning Guide 等）
+   - 通过 web-fetch 工具获取
+
+### 原则 3：进度跟踪严格同步
+
+**Agent 必须确保**：
+- ✅ 每次开始工作前，读取 `TASKS.md` 确定当前任务
+- ✅ 每次完成工作后，更新 `TASKS.md` 标记任务完成
+- ✅ 进度报告与 `TASKS.md` 中的状态完全一致
+- ✅ 不得凭记忆或假设当前进度
 
 ---
 
 ## 📋 触发指令
 
-当用户发出以下任何指令时，agent 应该启动工作流程：
+当用户发出以下**任何**指令时，agent 必须启动**完整的**工作流程：
 
 - "继续编写这个章节"
 - "继续"
@@ -17,44 +65,112 @@
 - "写"
 - 或任何明确指示继续工作的指令
 
+**⚠️ 重要**：无论指令多么简单，都必须执行完整的 Phase 0 → Phase 1 → Phase 2 → Phase 3 流程。
+
+---
+
+## 📖 快速参考：完整工作流程
+
+**当用户说 "continue"、"go"、"继续"、"开始" 时，agent 必须执行**：
+
+```
+Phase 0: 初始化（每次必须执行）
+  ├─ Step 0.1: 读取项目根目录规则文件
+  │   ├─ view README.md          （项目概览）
+  │   ├─ view GLOSSARY.md        （术语规范）
+  │   ├─ view STYLE_GUIDE.md     （写作规范）
+  │   └─ view STRUCTURE.md       （章节组织）
+  │
+  ├─ Step 0.2: 读取当前章节 README.md
+  │   └─ view chapters/XX-.../README.md  （章节大纲）
+  │
+  └─ Step 0.3: 读取当前章节 TASKS.md
+      └─ view chapters/XX-.../TASKS.md   （确定当前任务）
+
+Phase 1: 资料研读与内容规划（每次必须执行）
+  ├─ Step 1.1: 读取 REFERENCES.md
+  │   └─ view chapters/XX-.../REFERENCES.md
+  │
+  ├─ Step 1.2: 阅读官方参考资料
+  │   └─ web-fetch [官方文档 URL]  （提取关键信息）
+  │
+  └─ Step 1.3: 规划叙事线
+      └─ 设计单一、清晰的叙事线
+
+Phase 2: 内容编写（按规划执行）
+  ├─ Step 2.1: 编写内容
+  ├─ Step 2.2: 创建代码示例（如需要）
+  └─ Step 2.3: 创建图表（如需要）
+
+Phase 3: 质量检查与任务更新（每次必须执行）
+  ├─ Step 3.1: 自我检查（质量清单）
+  ├─ Step 3.2: 更新 TASKS.md
+  │   └─ str-replace-editor 标记任务完成
+  └─ Step 3.3: 向用户报告进度
+```
+
+**⚠️ 关键原则**：
+1. **不得跳过任何步骤** - 即使之前已经读过某个文件
+2. **不得使用先验知识** - 所有信息必须来自文件和官方文档
+3. **必须更新 TASKS.md** - 每次完成任务后都要更新
+4. **必须实际调用工具** - 不得假设或凭记忆
+
 ---
 
 ## 🔄 强制工作流程
 
-### Phase 0: 初始化与上下文加载（每次必须执行）
+**⚠️ 每次用户说 "continue"、"go"、"继续"、"开始" 时，都必须从 Phase 0 开始完整执行所有步骤。**
+
+### Phase 0: 初始化与上下文加载（每次必须执行，不得跳过）
 
 **目的**：确保 agent 完全理解当前任务和背景信息。
 
+**⚠️ 强制要求**：
+- 即使之前已经读过这些文件，也必须重新读取
+- 不得假设已经了解项目规则
+- 不得使用先验知识或记忆
+
 #### Step 0.1: 读取项目根目录的规则文件
 
-**必须按顺序阅读以下文件**：
+**必须按顺序阅读以下文件（使用 view 工具）**：
 
 1. **`README.md`**（项目根目录）
    - 理解整本书的定位、目标读者、技术栈
    - 理解全书的结构和章节组织
    - 理解写作风格和质量要求
+   - **位置**：`/home/albert/computing-with-gpu/README.md`
 
 2. **`GLOSSARY.md`**（项目根目录）
    - 理解术语的标准翻译和使用规范
    - 确保术语使用的一致性
    - 首次出现术语时必须标注中英文
+   - **位置**：`/home/albert/computing-with-gpu/GLOSSARY.md`
 
 3. **`STYLE_GUIDE.md`**（项目根目录）
    - 理解写作风格要求
    - 理解代码规范
    - 理解图表规范
+   - **位置**：`/home/albert/computing-with-gpu/STYLE_GUIDE.md`
 
 4. **`STRUCTURE.md`**（项目根目录）
    - 理解章节之间的依赖关系
    - 理解当前章节在全书中的位置
    - 理解章节的标准结构
+   - **位置**：`/home/albert/computing-with-gpu/STRUCTURE.md`
 
 **执行方式**：
 ```
-1. 使用 view 工具读取每个文件
+1. 使用 view 工具读取每个文件（必须实际调用工具，不得跳过）
 2. 在内部总结关键要点
 3. 确认理解后再进入下一步
 ```
+
+**验证清单**：
+- [ ] 已使用 view 工具读取 README.md
+- [ ] 已使用 view 工具读取 GLOSSARY.md
+- [ ] 已使用 view 工具读取 STYLE_GUIDE.md
+- [ ] 已使用 view 工具读取 STRUCTURE.md
+- [ ] 已理解项目的整体定位和要求
 
 #### Step 0.2: 读取当前章节的 README.md
 
@@ -64,6 +180,11 @@
 ```
 chapters/03-thread-and-execution-models/README.md
 ```
+
+**⚠️ 强制要求**：
+- 必须使用 view 工具实际读取文件
+- 不得假设已经了解章节大纲
+- 必须提取所有关键信息
 
 **从 README.md 中提取以下信息**：
 
@@ -79,10 +200,17 @@ chapters/03-thread-and-execution-models/README.md
 
 **执行方式**：
 ```
-1. 使用 view 工具读取 README.md
+1. 使用 view 工具读取 README.md（必须实际调用工具）
 2. 提取并记录所有关键信息
 3. 在后续工作中严格遵守这些要求
 ```
+
+**验证清单**：
+- [ ] 已使用 view 工具读取章节 README.md
+- [ ] 已提取学习目标
+- [ ] 已提取内容大纲
+- [ ] 已提取代码和图表要求
+- [ ] 已提取质量检查清单
 
 #### Step 0.3: 读取当前章节的 TASKS.md
 
@@ -93,6 +221,11 @@ chapters/03-thread-and-execution-models/README.md
 chapters/03-thread-and-execution-models/TASKS.md
 ```
 
+**⚠️ 强制要求**：
+- 必须使用 view 工具实际读取文件
+- 不得凭记忆或假设当前进度
+- 必须严格按照 TASKS.md 中的状态确定下一步行动
+
 **从 TASKS.md 中确定**：
 
 1. **当前任务**：下一步要完成的具体任务
@@ -102,11 +235,18 @@ chapters/03-thread-and-execution-models/TASKS.md
 
 **执行方式**：
 ```
-1. 使用 view 工具读取 TASKS.md
-2. 识别下一个待完成的任务
+1. 使用 view 工具读取 TASKS.md（必须实际调用工具）
+2. 识别下一个待完成的任务（状态为 [ ] 的第一个任务）
 3. 确认该任务的所有前置条件已满足
-4. 如果 TASKS.md 不存在，则从第一个任务开始
+4. 如果 TASKS.md 不存在，报告错误并停止
 ```
+
+**验证清单**：
+- [ ] 已使用 view 工具读取 TASKS.md
+- [ ] 已确定当前进度（X/Y 任务完成）
+- [ ] 已识别下一个待完成的任务
+- [ ] 已确认前置任务都已完成
+- [ ] 已理解当前任务的具体要求
 
 **TASKS.md 的标准格式**：
 ```markdown
@@ -135,9 +275,14 @@ chapters/03-thread-and-execution-models/TASKS.md
 
 ---
 
-### Phase 1: 资料研读与内容规划（每次编写新内容前必须执行）
+### Phase 1: 资料研读与内容规划（每次编写新内容前必须执行，不得跳过）
 
 **目的**：确保内容基于官方文档，而非 agent 的先验知识。
+
+**⚠️ 强制要求**：
+- 不得使用 agent 的先验知识编写内容
+- 所有技术细节必须来自官方参考资料
+- 必须实际使用 web-fetch 工具读取官方文档
 
 #### Step 1.1: 读取 REFERENCES.md
 
@@ -148,6 +293,10 @@ chapters/03-thread-and-execution-models/TASKS.md
 chapters/03-thread-and-execution-models/REFERENCES.md
 ```
 
+**⚠️ 注意**：
+- 如果 REFERENCES.md 不存在，必须根据章节 README.md 中的参考资料列表创建一个
+- 不得跳过此步骤
+
 **从 REFERENCES.md 中获取**：
 
 1. **主要参考资料列表**：官方文档的 URL 和重点章节
@@ -156,10 +305,15 @@ chapters/03-thread-and-execution-models/REFERENCES.md
 
 **执行方式**：
 ```
-1. 使用 view 工具读取 REFERENCES.md
+1. 使用 view 工具读取 REFERENCES.md（必须实际调用工具）
 2. 列出所有需要阅读的参考资料
 3. 按优先级排序
 ```
+
+**验证清单**：
+- [ ] 已使用 view 工具读取 REFERENCES.md（或从 README.md 提取）
+- [ ] 已列出所有主要参考资料
+- [ ] 已确定需要阅读的具体章节
 
 **REFERENCES.md 的标准格式**：
 ```markdown
@@ -191,6 +345,11 @@ chapters/03-thread-and-execution-models/REFERENCES.md
 
 **必须使用 web-fetch 工具阅读参考资料**：
 
+**⚠️ 强制要求**：
+- 必须实际使用 web-fetch 工具读取官方文档
+- 不得使用 agent 的先验知识
+- 所有技术细节（数字、规格、限制）必须来自官方文档
+
 **阅读策略**：
 1. **不要阅读整个页面**（会超出 token 限制）
 2. **只阅读目录和相关章节的标题**
@@ -198,23 +357,31 @@ chapters/03-thread-and-execution-models/REFERENCES.md
 
 **执行方式**：
 ```
-1. 使用 web-fetch 读取参考资料的 URL
+1. 使用 web-fetch 读取参考资料的 URL（必须实际调用工具）
 2. 如果内容过长，只读取目录部分
 3. 提取与当前任务相关的关键信息
 4. 记录具体的数字、规格、限制（如 Hopper 64 Warps/SM）
+5. 记录信息来源（哪个文档的哪个章节）
 ```
 
 **示例**：
 ```
 如果要编写 "Hopper SM 内部结构" 部分：
-1. 读取 Hopper Tuning Guide 的目录
+1. 使用 web-fetch 读取 Hopper Tuning Guide
 2. 找到 "1.4.1 Compute" 部分
 3. 提取关键信息：
    - 每个 SM 有 4 个 Warp Scheduler
    - 最大 64 个 Warp/SM
    - 最大 32 个 Block/SM
    - 228 KB Shared Memory
+4. 记录来源：Hopper Tuning Guide Section 1.4.1
 ```
+
+**验证清单**：
+- [ ] 已使用 web-fetch 工具读取主要参考资料
+- [ ] 已提取所有关键的数字和规格
+- [ ] 已记录信息来源
+- [ ] 已确认信息准确无误
 
 #### Step 1.3: 整合信息，规划叙事线
 
@@ -380,17 +547,32 @@ chapters/03-thread-and-execution-models/REFERENCES.md
 
 **必须更新当前章节的 TASKS.md**：
 
+**⚠️ 强制要求**：
+- 每次完成任务后都必须更新 TASKS.md
+- 不得跳过此步骤
+- 更新后的状态必须准确反映实际进度
+
 **更新内容**：
 1. **标记已完成的任务**：将 `[ ]` 改为 `[x]`
 2. **更新当前状态**：更新总进度、当前任务
 3. **记录下一步行动**：明确说明下一步要做什么
+4. **更新时间记录**：记录任务的完成时间
 
 **执行方式**：
 ```
-1. 使用 view 工具读取当前的 TASKS.md
-2. 使用 str-replace-editor 更新任务状态
+1. 使用 view 工具读取当前的 TASKS.md（必须实际调用工具）
+2. 使用 str-replace-editor 更新任务状态（必须实际调用工具）
 3. 确保更新后的 TASKS.md 准确反映当前进度
+4. 验证更新是否成功
 ```
+
+**验证清单**：
+- [ ] 已使用 view 工具读取 TASKS.md
+- [ ] 已使用 str-replace-editor 更新任务状态
+- [ ] 已标记当前任务为完成 [x]
+- [ ] 已更新总进度（X/Y 任务完成）
+- [ ] 已更新"下一步行动"部分
+- [ ] 已验证更新成功
 
 **示例**：
 ```markdown
@@ -460,6 +642,44 @@ chapters/03-thread-and-execution-models/REFERENCES.md
 8. ❌ **代码不完整**：提供不能运行的代码片段
 9. ❌ **缺乏代码走查**：代码示例没有详细解释
 10. ❌ **缺乏性能数据**：性能相关的代码没有实际数据
+11. ❌ **假设已读过文件**：不实际调用 view 工具，凭记忆工作
+12. ❌ **假设当前进度**：不读取 TASKS.md，凭记忆确定下一步
+
+---
+
+## ✅ 强制执行检查清单
+
+**在开始任何工作前，agent 必须确认**：
+
+### Phase 0 检查清单
+- [ ] 已使用 view 工具读取 README.md（项目根目录）
+- [ ] 已使用 view 工具读取 GLOSSARY.md（项目根目录）
+- [ ] 已使用 view 工具读取 STYLE_GUIDE.md（项目根目录）
+- [ ] 已使用 view 工具读取 STRUCTURE.md（项目根目录）
+- [ ] 已使用 view 工具读取章节 README.md
+- [ ] 已使用 view 工具读取章节 TASKS.md
+- [ ] 已确定当前任务（从 TASKS.md 中读取）
+
+### Phase 1 检查清单
+- [ ] 已使用 view 工具读取 REFERENCES.md（或从 README.md 提取）
+- [ ] 已使用 web-fetch 工具读取官方参考资料
+- [ ] 已提取所有关键信息（数字、规格、限制）
+- [ ] 已规划叙事线
+
+### Phase 2 检查清单
+- [ ] 内容基于官方参考资料，而非先验知识
+- [ ] 术语使用符合 GLOSSARY.md
+- [ ] 代码完整、可运行（如适用）
+- [ ] 代码配有详细走查（如适用）
+
+### Phase 3 检查清单
+- [ ] 已完成自我质量检查
+- [ ] 已使用 str-replace-editor 更新 TASKS.md
+- [ ] 已标记当前任务为完成 [x]
+- [ ] 已更新总进度
+- [ ] 已向用户报告进度
+
+**⚠️ 如果任何一项未完成，agent 必须停止并完成该项，不得继续下一步。**
 
 ---
 
