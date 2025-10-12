@@ -33,12 +33,16 @@ install:
 
 # Serve the book locally with live reload
 serve:
+	@echo "合并章节内容..."
+	@python3 scripts/merge-chapters.py
 	@echo "启动本地预览服务器..."
 	@echo "访问 http://localhost:3000"
 	mdbook serve --open
 
 # Build HTML version
 build:
+	@echo "合并章节内容..."
+	@python3 scripts/merge-chapters.py
 	@echo "构建 HTML 版本..."
 	mdbook build
 	@echo "构建完成！输出目录: ./book"
