@@ -1201,6 +1201,48 @@ quality_checks:
 
 ---
 
+## 📎 附录（Appendix）
+
+### Appendix A: TMA 内容整合
+
+**位置**：`appendix/tma-integration/`
+
+**内容概述**：
+基于 Colfax Research TMA 教程和 GitHub 代码仓库的完整内容整合，包括：
+- TMA 抽象层次模型的深度分析
+- CUDA API vs CuTe 的详细对比
+- TMA 代码示例的深度解析
+- 三个完整的实战案例（基础拷贝、Scale、Multicast）
+- 系统化的性能调优指南
+- GEMM 完整案例研究
+
+**内容统计**：
+- 总字数：35,000+
+- 代码示例：58+
+- 性能数据：20+ 组
+- 完成时间：2025-10-12
+
+**快速导航**：
+- [附录总览](appendix/tma-integration/README.md)
+- [完整索引](appendix/tma-integration/INDEX.md)
+- [快速入门](appendix/tma-integration/QUICK_START.md)
+
+**Section 列表**：
+1. [TMA 抽象层次模型](appendix/tma-integration/01-abstraction-layers.md) (4,200字)
+2. [CUDA API vs CuTe 对比](appendix/tma-integration/02-api-comparison.md) (3,800字)
+3. [TMA 代码示例深度分析](appendix/tma-integration/03-code-analysis.md) (3,500字)
+4. [TMA 实战案例](appendix/tma-integration/04-practical-examples.md) (4,500字)
+5. [性能调优完全指南](appendix/tma-integration/05-performance-tuning.md) (4,500字)
+6. [GEMM 完整案例研究](appendix/tma-integration/06-gemm-case-study.md) (4,800字)
+
+**与主章节的关系**：
+- 对 Chapter 16-21 的深度扩展和补充
+- 提供更详细的代码分析和实战案例
+- 包含系统化的性能优化方法
+- 可作为独立的参考资料使用
+
+---
+
 ## 📞 联系与支持
 
 - **项目主页**：[GitHub Repository URL]
