@@ -319,6 +319,129 @@ Part 5: CUTLASS and Practice
 
 ---
 
-**文档版本**: v1.0.0
+---
+
+## 📁 Chapter File Organization Standards
+
+### Standard Directory Structure
+
+Each chapter must follow this exact directory structure:
+
+```
+chapters/XX-chapter-name/
+├── README.md                    # Chapter overview and learning objectives
+├── metadata.yaml               # Chapter metadata (difficulty, word count, etc.)
+├── content/                    # Main chapter content
+│   ├── section_1.md           # Section 1 content
+│   ├── section_2.md           # Section 2 content
+│   ├── section_3.md           # Section 3 content
+│   └── ...                    # Additional sections as needed
+├── code/                      # Code examples and implementations
+│   ├── README.md              # Code overview and build instructions
+│   ├── CMakeLists.txt         # Standard build configuration
+│   ├── 01_example_name.cu     # Numbered code examples
+│   ├── 02_another_example.cu  # Follow sequential numbering
+│   └── ...                   # Additional code files
+├── assets/                    # Images, diagrams, and other media
+│   ├── images/               # Image files (.png, .jpg, .svg)
+│   └── diagrams/             # Diagram source files (.md, .mermaid)
+└── exercises/                 # Practice exercises and solutions
+    ├── README.md             # Exercise instructions
+    ├── exercise_1.md         # Individual exercises
+    └── solutions/            # Exercise solutions
+```
+
+### File Naming Conventions
+
+#### Directory Names
+- Use lowercase with hyphens: `01-gpu-physical-architecture-in-depth`
+- Format: `XX-descriptive-name` where XX is zero-padded chapter number
+
+#### File Names
+- **Content files**: `section_N.md` where N is the section number
+- **Code files**: `NN_descriptive_name.cu` where NN is zero-padded sequence number
+- **Image files**: `descriptive_name.png/jpg/svg` (lowercase, underscores for spaces)
+- **Diagram files**: `descriptive_name.md` or `descriptive_name.mermaid`
+
+#### Required Files
+Every chapter must have:
+- `README.md` - Chapter overview following the standard template
+- `metadata.yaml` - Chapter metadata in YAML format
+- `content/` directory with at least one section file
+
+#### Optional Directories
+- `code/` - Include if chapter has code examples
+- `assets/` - Include if chapter has images or diagrams
+- `exercises/` - Include if chapter has practice exercises
+
+### Files to Remove/Avoid
+
+#### Redundant Files
+- Remove duplicate content files (e.g., both `content.md` AND `content/` directory)
+- Remove multiple summary files with similar purposes
+- Remove backup files (`.backup`, `.old`, etc.)
+
+#### Temporary/Development Files
+- Remove progress reports and status files (e.g., `PROGRESS_REPORT.md`, `COMPLETION_REPORT.md`)
+- Remove optimization reports and work summaries
+- Remove temporary notes and planning files (unless they contain valuable reference material)
+
+#### Inconsistent Build Files
+- Standardize on `CMakeLists.txt` for all chapters with code
+- Remove `Makefile` if `CMakeLists.txt` exists
+
+### Content Organization Guidelines
+
+#### README.md Structure
+Each chapter's README.md must include:
+1. Chapter title and number
+2. Learning objectives (5-6 specific goals)
+3. Prerequisites and dependencies
+4. Content outline with estimated reading time
+5. Code examples overview (if applicable)
+6. References and further reading
+
+#### Content Directory
+- Split content into logical sections (typically 4-6 sections per chapter)
+- Each section should be 1000-2000 words
+- Use consistent heading levels across sections
+- Include cross-references to code examples and diagrams
+
+#### Code Directory
+- Include a README.md with build instructions
+- Number code examples sequentially
+- Provide clear, commented examples
+- Include build configuration (CMakeLists.txt)
+- Test all code examples before inclusion
+
+#### Assets Directory
+- Organize images by type or section
+- Use descriptive filenames
+- Include source files for diagrams when possible
+- Optimize image sizes for web viewing
+
+### Quality Standards
+
+#### File Organization
+- No orphaned or unused files
+- Clear, descriptive filenames
+- Consistent directory structure across all chapters
+- Proper file extensions for all files
+
+#### Content Standards
+- All content in English
+- Consistent terminology across chapters
+- Proper markdown formatting
+- Working internal and external links
+
+#### Code Standards
+- All code must compile and run
+- Include proper error handling
+- Follow CUDA best practices
+- Provide clear documentation
+
+---
+
+**文档版本**: v2.0.0
 **最后更新**: 2025-01-15
 
