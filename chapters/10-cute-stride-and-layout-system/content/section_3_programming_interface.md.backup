@@ -1,0 +1,784 @@
+# 3. Layout 编程接口：从理论到实践
+
+在前两节中，我们深入理解了 Layout 系统的设计哲学和数学基础。本节将详细介绍 CuTe 提供的 Layout 编程接口，展示如何将这些理论转化为实际的代码。我们将从最基本的 Layout 创建开始，逐步深入到复杂的 Layout 操作和组合。
+
+## 3.1 Layout 创建：构建数据布局的基础
+
+### make_layout：最基本的创建函数
+
+`make_layout` 是创建 Layout 的最基本函数。它接受 Shape 和 Stride 作为参数，返回一个 Layout 对象。
+
+**函数签名**：
+```cpp
+template <class Shape, class Stride>
+constexpr auto make_layout(Shape const& shape, Stride const& stride);
+```
+
+**基本用法**：
+
+```cpp
+// 创建一个 4×8 的行主序矩阵 Layout
+auto layout = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),      // Shape: (4, 8)
+    make_stride(Int<8>{}, Int<1>{})      // Stride: (8, 1)
+);
+```
+
+让我们详细分析这个例子：
+
+1. **Shape 的含义**：`(4, 8)` 表示这是一个 4 行 8 列的二维布局。第一个维度（行）有 4 个元素，第二个维度（列）有 8 个元素。
+
+2. **Stride 的含义**：`(8, 1)` 表示行方向的步长是 8，列方向的步长是 1。这意味着：
+   - 从 `(i, j)` 移动到 `(i+1, j)`，地址增加 8
+   - 从 `(i, j)` 移动到 `(i, j+1)`，地址增加 1
+
+3. **行主序的特征**：列方向的 Stride 是 1，意味着同一行的元素在内存中是连续的。这就是行主序的定义。
+
+4. **地址计算**：对于坐标 `(i, j)`，地址是 `i * 8 + j * 1 = 8i + j`。
+
+**为什么使用 Int<N> 而不是 int？**
+
+在上面的例子中，我们使用了 `Int<4>{}`、`Int<8>{}` 等编译时常量，而不是普通的 `int`。这是因为：
+
+1. **编译时优化**：编译器可以在编译时计算所有涉及 `Int<N>` 的操作，生成更高效的代码。
+
+2. **类型安全**：`Int<4>` 和 `Int<8>` 是不同的类型，编译器可以检查类型匹配。
+
+3. **零开销**：使用 `Int<N>` 不会增加运行时开销，因为它们在编译后会被优化掉。
+
+但在某些情况下，我们确实需要运行时值：
+
+```cpp
+int m = 64;  // 运行时确定的行数
+int n = 128; // 运行时确定的列数
+
+auto layout = make_layout(
+    make_shape(m, n),
+    make_stride(n, 1)
+);
+```
+
+这个 Layout 的维度在运行时确定，但仍然可以正常工作。唯一的区别是编译器无法进行编译时优化。
+
+**混合使用编译时和运行时值**：
+
+CuTe 的一个强大特性是可以混合使用编译时和运行时值：
+
+```cpp
+int n = 128;  // 运行时值
+
+auto layout = make_layout(
+    make_shape(Int<64>{}, n),      // 行数是编译时常量，列数是运行时值
+    make_stride(n, Int<1>{})       // 行步长是运行时值，列步长是编译时常量
+);
+```
+
+在这个例子中：
+- 行数 64 是编译时已知的，编译器可以利用这个信息进行优化（如循环展开）
+- 列数 `n` 是运行时值，提供了必要的灵活性
+- 列步长 1 是编译时已知的，编译器可以生成向量化的加载指令
+
+这种混合模式在实践中非常有用，它在保持灵活性的同时最大化了性能。
+
+### make_layout 的简化形式
+
+`make_layout` 有一个简化形式，只接受 Shape 参数，自动推导 Stride：
+
+```cpp
+template <class Shape>
+constexpr auto make_layout(Shape const& shape);
+```
+
+这个函数会生成一个"紧凑"（Compact）的 Layout，即元素在内存中连续存储，没有间隔。Stride 按照 LayoutLeft（列主序）的规则生成。
+
+**LayoutLeft 的规则**：
+
+LayoutLeft 从左到右计算 Stride，每个维度的 Stride 是其右边所有维度 Shape 的乘积：
+
+```
+Stride[0] = 1
+Stride[1] = Shape[0]
+Stride[2] = Shape[0] * Shape[1]
+...
+```
+
+**例子**：
+
+```cpp
+auto layout = make_layout(make_shape(Int<4>{}, Int<8>{}));
+// 等价于
+auto layout_explicit = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<1>{}, Int<4>{})  // 列主序
+);
+```
+
+注意这里的 Stride 是 `(1, 4)`，不是 `(8, 1)`。这是列主序，不是行主序。
+
+**为什么默认是列主序？**
+
+这个选择可能让习惯 C/C++ 的程序员感到意外，因为 C/C++ 默认是行主序。但 CuTe 选择列主序作为默认有几个原因：
+
+1. **与 Fortran 和数值库一致**：许多数值计算库（如 BLAS、LAPACK）使用列主序。
+
+2. **与 colexicographical order 一致**：CuTe 的坐标映射使用 colexicographical order，列主序与之自然对应。
+
+3. **向量化友好**：在许多 GPU 算法中，列方向的连续访问更常见。
+
+如果你需要行主序，可以使用 LayoutRight：
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    LayoutRight{}  // 行主序
+);
+// 等价于
+auto layout_explicit = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<8>{}, Int<1>{})
+);
+```
+
+### 创建特殊的 Layout
+
+除了基本的行主序和列主序，CuTe 还支持创建各种特殊的 Layout。
+
+**1. 单位 Layout（Identity Layout）**
+
+单位 Layout 是一个特殊的 Layout，它将坐标直接映射到地址，不做任何变换：
+
+```cpp
+auto layout = make_identity_layout(make_shape(Int<8>{}));
+// 等价于
+auto layout_explicit = make_layout(
+    make_shape(Int<8>{}),
+    make_stride(Int<1>{})
+);
+```
+
+单位 Layout 在 Layout 代数中扮演着重要角色，类似于数学中的单位元。
+
+**2. 转置 Layout**
+
+转置 Layout 通过交换 Shape 和 Stride 的顺序来实现：
+
+```cpp
+auto original = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<8>{}, Int<1>{})  // 行主序
+);
+
+auto transposed = make_layout(
+    make_shape(Int<8>{}, Int<4>{}),  // 交换 Shape
+    make_stride(Int<1>{}, Int<8>{})  // 交换 Stride
+);
+```
+
+注意转置 Layout 不会移动数据，它只是改变了坐标到地址的映射。这是一个"逻辑转置"，不是"物理转置"。
+
+**3. 子矩阵 Layout**
+
+子矩阵 Layout 表示大矩阵的一部分：
+
+```cpp
+// 原矩阵：1024×1024
+auto full_matrix = make_layout(
+    make_shape(Int<1024>{}, Int<1024>{}),
+    make_stride(Int<1024>{}, Int<1>{})
+);
+
+// 子矩阵：64×64，从位置 (100, 200) 开始
+// 注意：Stride 保持不变，仍然是 (1024, 1)
+auto sub_matrix = make_layout(
+    make_shape(Int<64>{}, Int<64>{}),
+    make_stride(Int<1024>{}, Int<1>{})  // 保持原矩阵的 Stride
+);
+```
+
+子矩阵的关键是：Shape 变小了，但 Stride 保持不变。这导致子矩阵的元素在内存中不是连续的，相邻行之间有间隔。
+
+**4. 分块 Layout**
+
+分块 Layout 将矩阵分成多个小块：
+
+```cpp
+// 将 64×64 矩阵分成 4×4 个 16×16 的块
+auto tiled = make_layout(
+    make_shape(
+        make_shape(Int<4>{}, Int<4>{}),    // 外层：4×4 个块
+        make_shape(Int<16>{}, Int<16>{})   // 内层：每个块是 16×16
+    ),
+    make_stride(
+        make_stride(Int<1024>{}, Int<16>{}),  // 外层 Stride
+        make_stride(Int<64>{}, Int<1>{})      // 内层 Stride
+    )
+);
+```
+
+这个 Layout 有两层：
+- 外层描述块的布局：4×4 个块，块之间的 Stride 是 `(1024, 16)`
+- 内层描述块内的布局：16×16 个元素，元素之间的 Stride 是 `(64, 1)`
+
+分块 Layout 在 GPU 编程中非常重要，它允许我们以块为单位处理数据，充分利用共享内存和寄存器。
+
+## 3.2 Layout 查询：获取 Layout 的属性
+
+创建 Layout 后，我们经常需要查询其属性。CuTe 提供了一组查询函数。
+
+### 基本查询函数
+
+**1. shape：获取 Shape**
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<8>{}, Int<1>{})
+);
+
+auto s = shape(layout);  // 返回 make_shape(Int<4>{}, Int<8>{})
+```
+
+`shape` 函数返回 Layout 的 Shape。返回值的类型与创建 Layout 时使用的 Shape 类型相同。
+
+**2. stride：获取 Stride**
+
+```cpp
+auto d = stride(layout);  // 返回 make_stride(Int<8>{}, Int<1>{})
+```
+
+`stride` 函数返回 Layout 的 Stride。
+
+**3. size：获取元素总数**
+
+```cpp
+auto n = size(layout);  // 返回 Int<32>（4 * 8）
+```
+
+`size` 函数返回 Layout 的元素总数，即 Shape 中所有维度的乘积。
+
+对于编译时 Layout，`size` 返回编译时常量。对于运行时 Layout，`size` 返回运行时值。
+
+**4. rank：获取秩（维度数）**
+
+```cpp
+auto r = rank(layout);  // 返回 Int<2>
+```
+
+`rank` 函数返回 Layout 的秩，即顶层维度的数量。
+
+注意 `rank` 只计算顶层维度，不递归计算嵌套维度。例如：
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, make_shape(Int<2>{}, Int<3>{})),
+    make_stride(Int<6>{}, make_stride(Int<3>{}, Int<1>{})
+);
+
+auto r = rank(layout);  // 返回 Int<2>，不是 3
+```
+
+**5. depth：获取深度（嵌套层数）**
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, make_shape(Int<2>{}, Int<3>{})),
+    make_stride(Int<6>{}, make_stride(Int<3>{}, Int<1>{})
+);
+
+auto d = depth(layout);  // 返回 Int<2>
+```
+
+`depth` 函数返回 Layout 的嵌套深度。单层 Layout 的 depth 是 1，两层嵌套的 depth 是 2，以此类推。
+
+**6. cosize：获取 codomain 的大小**
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<8>{}, Int<1>{})
+);
+
+auto cs = cosize(layout);  // 返回 Int<32>
+```
+
+`cosize` 函数返回 Layout 的 codomain（值域）的大小。对于紧凑 Layout，`cosize` 等于 `size`。但对于非紧凑 Layout（如子矩阵），`cosize` 可能大于 `size`。
+
+更准确地说，`cosize(layout)` 等于 `layout(size(layout) - 1) + 1`，即最后一个元素的地址加 1。
+
+### 层次化查询函数
+
+对于嵌套 Layout，CuTe 提供了层次化的查询函数，可以查询特定层次的属性。
+
+**1. shape<I...>：获取特定维度的 Shape**
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, make_shape(Int<2>{}, Int<3>{})),
+    make_stride(Int<6>{}, make_stride(Int<3>{}, Int<1>{})
+);
+
+auto s0 = shape<0>(layout);    // 返回 Int<4>
+auto s1 = shape<1>(layout);    // 返回 make_shape(Int<2>{}, Int<3>{})
+auto s10 = shape<1,0>(layout); // 返回 Int<2>
+auto s11 = shape<1,1>(layout); // 返回 Int<3>
+```
+
+`shape<I...>` 函数可以接受多个索引，递归地访问嵌套的 Shape。
+
+**2. size<I...>：获取特定维度的大小**
+
+```cpp
+auto n0 = size<0>(layout);    // 返回 Int<4>
+auto n1 = size<1>(layout);    // 返回 Int<6>（2 * 3）
+auto n10 = size<1,0>(layout); // 返回 Int<2>
+```
+
+`size<I...>` 函数返回特定维度的大小。对于嵌套维度，它返回该维度的元素总数。
+
+**3. rank<I...>：获取特定维度的秩**
+
+```cpp
+auto r0 = rank<0>(layout);  // 返回 Int<1>（Int<4> 是单个整数）
+auto r1 = rank<1>(layout);  // 返回 Int<2>（make_shape(Int<2>{}, Int<3>{}) 有两个元素）
+```
+
+这些层次化查询函数在处理复杂的嵌套 Layout 时非常有用。它们允许我们精确地访问 Layout 的任意部分。
+
+## 3.3 Layout 操作：变换和组合
+
+CuTe 提供了丰富的 Layout 操作函数，用于变换和组合 Layout。这些操作构成了 Layout 代数的基础。
+
+### Composition：函数复合
+
+`composition` 是 Layout 代数中最基本的操作。它将两个 Layout 复合成一个新的 Layout。
+
+**函数签名**：
+```cpp
+template <class LayoutA, class LayoutB>
+constexpr auto composition(LayoutA const& layout_a, LayoutB const& layout_b);
+```
+
+**语义**：`composition(A, B)` 创建一个新的 Layout `R`，使得 `R(c) = A(B(c))`。
+
+**基本例子**：
+
+```cpp
+auto A = make_layout(
+    make_shape(Int<6>{}, Int<2>{}),
+    make_stride(Int<8>{}, Int<2>{})
+);
+
+auto B = make_layout(
+    make_shape(Int<4>{}, Int<3>{}),
+    make_stride(Int<3>{}, Int<1>{})
+);
+
+auto R = composition(A, B);
+```
+
+让我们详细分析这个例子：
+
+1. **B 的作用**：B 定义了一个 4×3 的坐标空间，将坐标 `(i, j)` 映射到地址 `3i + j`。
+
+2. **A 的作用**：A 定义了一个 6×2 的坐标空间，将坐标 `(i, j)` 映射到地址 `8i + 2j`。
+
+3. **R 的作用**：R 首先用 B 将坐标映射到一个中间地址，然后用 A 将这个中间地址映射到最终地址。
+
+例如，对于坐标 `(1, 2)`：
+- B(1, 2) = 3*1 + 2 = 5
+- A(5) = A(5, 0) = 8*5 + 2*0 = 40（这里需要将 5 转换为 A 的坐标）
+- 实际上，5 在 A 的坐标系中对应 `(0, 2)`（因为 5 = 0*8 + 2*2 + 1，需要更仔细的计算）
+
+composition 的计算比较复杂，涉及坐标转换和地址映射。CuTe 的实现会自动处理这些细节。
+
+**composition 的应用：重塑 Layout**
+
+composition 的一个常见应用是重塑 Layout，即改变 Layout 的 Shape 而不改变元素的顺序。
+
+```cpp
+// 原 Layout：20 个元素，Stride 为 2
+auto original = make_layout(
+    make_shape(Int<20>{}),
+    make_stride(Int<2>{})
+);
+
+// 重塑为 5×4 的行主序矩阵
+auto reshaped = composition(
+    original,
+    make_layout(make_shape(Int<5>{}, Int<4>{}))  // 5×4，默认列主序
+);
+```
+
+这个操作将一维的 Layout 重塑为二维，但元素的物理顺序不变。
+
+**composition 的应用：提取子 Layout**
+
+另一个常见应用是提取 Layout 的一部分：
+
+```cpp
+// 原 Layout：64×64 的矩阵
+auto full = make_layout(
+    make_shape(Int<64>{}, Int<64>{}),
+    make_stride(Int<64>{}, Int<1>{})
+);
+
+// 提取左上角的 16×16 子矩阵
+auto sub = composition(
+    full,
+    make_layout(make_shape(Int<16>{}, Int<16>{}))
+);
+```
+
+这个操作创建了一个新的 Layout，它只包含原 Layout 的前 16×16 个元素。
+
+### Logical Divide：逻辑分割
+
+`logical_divide` 将一个 Layout 分割成两部分：被选中的元素和未被选中的元素。
+
+**函数签名**：
+```cpp
+template <class Layout, class Tiler>
+constexpr auto logical_divide(Layout const& layout, Tiler const& tiler);
+```
+
+**语义**：`logical_divide(A, B)` 将 Layout A 分割成两个模式：
+- 第一个模式包含 B 选中的元素
+- 第二个模式包含 B 未选中的元素
+
+**基本例子**：
+
+```cpp
+// 原 Layout：64×64 的矩阵
+auto layout = make_layout(
+    make_shape(Int<64>{}, Int<64>{}),
+    make_stride(Int<64>{}, Int<1>{})
+);
+
+// Tiler：16×16 的块
+auto tiler = make_layout(
+    make_shape(Int<16>{}, Int<16>{}),
+    make_stride(Int<64>{}, Int<1>{})
+);
+
+// 分割
+auto divided = logical_divide(layout, tiler);
+```
+
+`divided` 的结构是：
+```
+((16, 4), (16, 4)):((64, 1024), (1, 16))
+```
+
+让我们解析这个结果：
+- 第一个模式 `(16, 4)` 表示每个块有 16×4 = 64 个元素（等等，这不对...）
+
+实际上，让我重新理解 `logical_divide` 的语义。根据官方文档：
+
+`logical_divide(A, B)` 的结果是一个嵌套 Layout，其中：
+- 每个模式被分成两部分：`(tile, rest)`
+- `tile` 是 B 选中的元素
+- `rest` 是 B 未选中的元素
+
+对于上面的例子：
+- 原 Layout 是 64×64
+- Tiler 是 16×16
+- 结果应该是 `((16, 4), (16, 4))`，表示：
+  - 第一个维度：16 个元素的 tile，4 个这样的 tile
+  - 第二个维度：16 个元素的 tile，4 个这样的 tile
+
+**logical_divide 的应用：分块处理**
+
+`logical_divide` 的主要应用是将大数据分成小块，每个线程块处理一个小块：
+
+```cpp
+// 大矩阵：1024×1024
+auto matrix = make_layout(
+    make_shape(Int<1024>{}, Int<1024>{}),
+    make_stride(Int<1024>{}, Int<1>{})
+);
+
+// 分成 64×64 的块
+auto tiled = logical_divide(
+    matrix,
+    make_shape(Int<64>{}, Int<64>{})  // Tiler 可以只是 Shape
+);
+
+// 现在可以用 tiled(block_id, elem_id) 访问特定块的特定元素
+```
+
+### Coalesce：简化 Layout
+
+`coalesce` 函数简化 Layout，合并可以合并的维度。
+
+**函数签名**：
+```cpp
+template <class Layout>
+constexpr auto coalesce(Layout const& layout);
+```
+
+**语义**：`coalesce` 尝试合并连续的维度，使 Layout 更简单，但保持相同的坐标到地址映射。
+
+**基本例子**：
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<2>{}, make_shape(Int<1>{}, Int<6>{})),
+    make_stride(Int<1>{}, make_stride(Int<6>{}, Int<2>{})
+);
+
+auto coalesced = coalesce(layout);
+// 结果：make_layout(make_shape(Int<12>{}), make_stride(Int<1>{}))
+```
+
+`coalesce` 的规则：
+1. 忽略大小为 1 的维度
+2. 如果相邻两个维度的 Stride 满足 `stride[i+1] = stride[i] * shape[i]`，则合并它们
+
+在上面的例子中：
+- 第二个维度的第一个元素大小为 1，被忽略
+- 剩下的维度可以合并：2 * 6 = 12，Stride 都是 1
+
+**by-mode coalesce**：
+
+`coalesce` 还有一个重载，可以指定在哪些模式上进行 coalesce：
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<2>{}, make_shape(Int<1>{}, Int<6>{})),
+    make_stride(Int<1>{}, make_stride(Int<6>{}, Int<2>{})
+);
+
+auto coalesced = coalesce(layout, make_step(Int<1>{}, Int<1>{}));
+// 只在每个顶层模式内部 coalesce，不跨模式合并
+```
+
+这个版本在处理需要保持特定结构的 Layout 时很有用。
+
+## 3.4 高级 Layout 操作
+
+### Complement：计算补集
+
+`complement` 函数计算 Layout 的补集，即"未被 Layout 覆盖的元素"。
+
+**函数签名**：
+```cpp
+template <class Layout, class Shape>
+constexpr auto complement(Layout const& layout, Shape const& target);
+```
+
+**语义**：`complement(A, M)` 返回一个 Layout B，使得 A 和 B 的并集覆盖 0 到 M-1 的所有地址，且 A 和 B 没有交集。
+
+**基本例子**：
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}),
+    make_stride(Int<1>{})
+);
+
+auto comp = complement(layout, Int<24>{});
+// 结果：make_layout(make_shape(Int<6>{}), make_stride(Int<4>{}))
+```
+
+解释：
+- 原 Layout 覆盖地址 0, 1, 2, 3
+- 目标是覆盖 0 到 23
+- 补集需要覆盖 4, 5, ..., 23
+- 这可以用 Layout `6:4` 表示：4, 8, 12, 16, 20（等等，这只有 5 个元素...）
+
+让我重新理解。根据官方文档的例子：
+- `complement(4:1, 24)` 返回 `6:4`
+- 这意味着：原 Layout `4:1` 覆盖 0, 1, 2, 3
+- 补集 `6:4` 覆盖 4, 8, 12, 16, 20, 24（6 个元素）
+- 但这还不够覆盖所有 0-23...
+
+实际上，complement 的语义更复杂。它不是简单的"未覆盖的元素"，而是"可以与原 Layout 组合以覆盖目标范围的 Layout"。
+
+根据官方文档：
+- `complement(4:1, 24)` 返回 `6:4`
+- `(4, 6):(1, 4)` 的 cosize 是 24
+- 这意味着 `4:1` 和 `6:4` 组合后可以覆盖 0-23
+
+**complement 的应用：构建重复模式**
+
+complement 的主要应用是在 `logical_product` 中，用于构建重复的 Layout 模式。
+
+### Logical Product：逻辑乘积
+
+`logical_product` 创建一个重复的 Layout 模式。
+
+**函数签名**：
+```cpp
+template <class Layout, class Tiler>
+constexpr auto logical_product(Layout const& layout, Tiler const& tiler);
+```
+
+**语义**：`logical_product(A, B)` 创建一个 Layout，它在 B 的每个位置上复制 A。
+
+**基本例子**：
+
+```cpp
+// Tile：2×2 的块
+auto tile = make_layout(
+    make_shape(Int<2>{}, Int<2>{}),
+    make_stride(Int<4>{}, Int<1>{})
+);
+
+// 重复模式：3×4 的块布局
+auto pattern = make_layout(
+    make_shape(Int<3>{}, Int<4>{}),
+    make_stride(Int<1>{}, Int<3>{})
+);
+
+// 乘积
+auto product = logical_product(tile, pattern);
+```
+
+`product` 的结构是：
+```
+((2, 2), (3, 4)):((4, 1), (2, 8))
+```
+
+这表示：
+- 第一个模式 `(2, 2)` 是 tile 本身
+- 第二个模式 `(3, 4)` 是 tile 的重复模式
+
+**blocked_product 和 raked_product**：
+
+`logical_product` 有两个变体，用于不同的重复模式：
+
+```cpp
+// blocked_product：块状重复
+auto blocked = blocked_product(tile, pattern);
+
+// raked_product：交错重复
+auto raked = raked_product(tile, pattern);
+```
+
+这两个函数的区别在于如何组织重复的 tile。blocked_product 将 tile 作为连续的块，而 raked_product 将 tile 交错排列。
+
+## 3.5 Layout 的最佳实践
+
+在实际使用 Layout 时，有一些最佳实践可以帮助我们写出更高效、更易维护的代码。
+
+### 实践 1：优先使用编译时 Layout
+
+只要可能，就应该使用编译时 Layout（即使用 `Int<N>` 而不是 `int`）。编译时 Layout 的性能最好，因为编译器可以进行大量优化。
+
+**好的做法**：
+```cpp
+auto layout = make_layout(
+    make_shape(Int<64>{}, Int<64>{}),
+    make_stride(Int<64>{}, Int<1>{})
+);
+```
+
+**不好的做法**（如果维度在编译时已知）：
+```cpp
+int m = 64;
+int n = 64;
+auto layout = make_layout(
+    make_shape(m, n),
+    make_stride(n, 1)
+);
+```
+
+### 实践 2：使用 make_layout(shape) 创建紧凑 Layout
+
+如果数据是紧凑存储的，不要手动计算 Stride，而是让 CuTe 自动推导：
+
+**好的做法**：
+```cpp
+auto layout = make_layout(make_shape(Int<4>{}, Int<8>{}));
+```
+
+**不好的做法**：
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<1>{}, Int<4>{})  // 手动计算，容易出错
+);
+```
+
+### 实践 3：使用 logical_divide 进行分块
+
+分块是 GPU 编程中的常见操作。使用 `logical_divide` 可以简化代码：
+
+**好的做法**：
+```cpp
+auto layout = make_layout(make_shape(Int<64>{}, Int<64>{}));
+auto tiled = logical_divide(layout, make_shape(Int<16>{}, Int<16>{}));
+```
+
+**不好的做法**（手动构造嵌套 Layout）：
+```cpp
+auto outer = make_layout(
+    make_shape(Int<4>{}, Int<4>{}),
+    make_stride(Int<1024>{}, Int<16>{})
+);
+auto inner = make_layout(
+    make_shape(Int<16>{}, Int<16>{}),
+    make_stride(Int<64>{}, Int<1>{})
+);
+auto tiled = composition(outer, inner);  // 复杂且容易出错
+```
+
+### 实践 4：使用 coalesce 简化 Layout
+
+在组合多个 Layout 后，结果可能有冗余的维度。使用 `coalesce` 可以简化 Layout：
+
+```cpp
+auto layout = composition(layout1, layout2);
+auto simplified = coalesce(layout);
+```
+
+`coalesce` 会合并连续的维度，减少地址计算的复杂度，提高性能。
+
+### 实践 5：验证 Layout 的正确性
+
+在使用 Layout 之前，应该验证其正确性。CuTe 提供了 `print` 和 `print_layout` 函数：
+
+```cpp
+auto layout = make_layout(
+    make_shape(Int<4>{}, Int<8>{}),
+    make_stride(Int<8>{}, Int<1>{})
+);
+
+print(layout);  // 输出：(4, 8):(8, 1)
+print_layout(layout);  // 输出格式化的 2D 表格
+```
+
+还可以手动测试几个坐标：
+
+```cpp
+static_assert(layout(make_coord(Int<0>{}, Int<0>{})) == 0);
+static_assert(layout(make_coord(Int<0>{}, Int<1>{})) == 1);
+static_assert(layout(make_coord(Int<1>{}, Int<0>{})) == 8);
+```
+
+### 实践 6：注意 Layout 的语义
+
+Layout 的组合和变换有特定的语义，需要仔细理解。例如：
+- `composition(A, B)` 是先应用 B 再应用 A，不是先应用 A 再应用 B
+- `logical_divide` 的结果是嵌套 Layout，需要用嵌套坐标访问
+- `complement` 的语义比较复杂，需要结合具体例子理解
+
+在使用复杂的 Layout 操作时，建议先在纸上画出数据的布局，理解每个操作的效果，然后再编写代码。
+
+## 3.6 本节小结
+
+在本节中，我们详细介绍了 CuTe 的 Layout 编程接口，包括：
+
+**创建函数**：`make_layout`、`make_shape`、`make_stride` 等，用于创建各种 Layout。
+
+**查询函数**：`shape`、`stride`、`size`、`rank`、`depth` 等，用于查询 Layout 的属性。
+
+**操作函数**：`composition`、`logical_divide`、`logical_product`、`coalesce`、`complement` 等，用于变换和组合 Layout。
+
+**最佳实践**：优先使用编译时 Layout、使用自动推导、使用高层函数、简化 Layout、验证正确性等。
+
+这些 API 构成了 Layout 编程的基础。通过组合这些基本操作，我们可以构建任意复杂的 Layout，而不需要手动计算地址偏移。
+
+在下一节中，我们将探讨 Layout 的性能优化技术，包括如何选择合适的 Layout、如何避免性能陷阱、如何使用工具分析性能等。
+
+**下一节预告**：我们将学习 Layout 相关的性能优化技术，包括内存访问模式优化、Swizzle 的使用、分块策略、性能分析工具等。我们还将通过具体的例子展示如何优化 Layout 以获得最佳性能。
