@@ -66,3 +66,6 @@ src/*/content.md.backup
 src/*/outline.md.backup
 metadata.yml
 
+# Generated files (mdBook will include them at build time)
+# Note: chapter.md files now use {{#include}} syntax and should be tracked in git
+
